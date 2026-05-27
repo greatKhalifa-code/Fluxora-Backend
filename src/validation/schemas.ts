@@ -43,11 +43,38 @@ function stellarPublicKeyField(fieldName: string) {
 export const CreateStreamSchema = z.object({
   sender: stellarPublicKeyField('sender'),
   recipient: stellarPublicKeyField('recipient'),
+  /**
+   * Total deposit for the stream, as a decimal string (e.g. "1000.0000000" for USDC).
+   *
+   * Dust threshold relationship:
+   *   The Soroban contract's `withdraw_dust_threshold` MUST be strictly less than
+   *   `depositAmount`. A threshold at or above the deposit makes funds permanently
+   *   unclaimable because the stream balance starts at `depositAmount` and only
+   *   decreases. Validate client-side before submitting the transaction:
+   *
+   *     threshold < depositAmount
+   *
+   * See docs/dust-threshold.md for the full formula and worked USDC examples.
+   */
   depositAmount: decimalStringField('depositAmount')
     .refine((val) => parseFloat(val) > 0, {
       message: 'depositAmount must be a positive numeric string',
     })
     .optional(),
+  /**
+   * Streaming rate per second, as a decimal string (e.g. "0.0000116" for ~$1/day in USDC).
+   *
+   * Dust threshold relationship:
+   *   The safe minimum threshold is derived from this rate and the desired withdrawal
+   *   interval. For a daily withdrawal interval:
+   *
+   *     threshold = ratePerSecond × 86400
+   *
+   *   A threshold below `ratePerSecond × min_interval` allows spam withdrawals.
+   *   A threshold above `ratePerSecond × stream_duration_seconds` locks all funds.
+   *
+   * See docs/dust-threshold.md for the full formula and validation table.
+   */
   ratePerSecond: decimalStringField('ratePerSecond')
     .refine((val) => parseFloat(val) > 0, {
       message: 'ratePerSecond must be a positive numeric string',

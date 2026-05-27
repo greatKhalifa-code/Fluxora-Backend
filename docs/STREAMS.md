@@ -252,3 +252,29 @@ pnpm test tests/streamsRepository.test.ts
 | `src/serialization/decimal.ts`                    | Decimal-string helpers                       |
 | `tests/routes/streams.test.ts`                    | Route integration tests (mocked DB)          |
 | `tests/streamsRepository.test.ts`                 | Repository unit tests (mocked pool)          |
+
+---
+
+## 11. Dust Threshold
+
+The Soroban streaming contract enforces a `withdraw_dust_threshold` — the minimum amount that can be withdrawn in a single call. Choosing the wrong value leads to either spam withdrawals (threshold too low) or permanently locked funds (threshold too high).
+
+**Key rules:**
+
+- `threshold < depositAmount` — a threshold at or above the deposit makes funds unclaimable.
+- `threshold ≤ ratePerSecond × stream_duration_seconds` — the threshold must be reachable within the stream's lifetime.
+- For USDC (7 decimal places), the minimum meaningful threshold is `"0.0000001"` (1 base unit).
+
+**Quick formula:**
+
+```
+threshold = ratePerSecond × desired_withdrawal_interval_seconds
+```
+
+For example, a stream with `ratePerSecond = "0.0000116"` and a desired daily withdrawal interval:
+
+```
+threshold = 0.0000116 × 86400 = 1.0022400 USDC → use "1.0000000"
+```
+
+See [docs/dust-threshold.md](./dust-threshold.md) for the full formula, worked USDC examples, a validation table, and template author guidance.
